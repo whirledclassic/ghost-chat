@@ -1,46 +1,61 @@
 # Ghost Chat
 
-End-to-end encrypted, nothing stored, no dependencies.
+**End-to-end encrypted. Nothing stored. No dependencies.**
 
-Messages are AES-GCM encrypted in the browser. The server only relays ciphertext and never sees the key or plaintext. Rooms live only in memory. Messages disappear from the screen after 30 seconds (hold-to-read).
+The server only ever sees encrypted blobs. It never receives the secret key and never sees plaintext. Rooms exist only in RAM and vanish when the last person leaves.
 
-## Quick start (local)
+## Run it yourself (recommended – no company hosts your process)
+
+### 1. Start the server
 
 ```bash
+git clone https://github.com/whirledclassic/ghost-chat
+cd ghost-chat
 node server.js
 ```
 
-Open http://localhost:3000
+It listens on port 3000.
 
-1. Click **Make new key** (or paste a shared key)
-2. Share the key in person / out-of-band
-3. Join with the same key on another device/browser
+### 2. Give it a public URL (no open ports, free)
 
-## Deploy as a real site (free)
+Use **Cloudflare Tunnel** (open-source client, free):
 
-Any Node host works. Easiest free options:
+```bash
+# Install once (macOS / Linux / Windows)
+# https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/install-and-setup/installation/
 
-### Render (recommended)
-1. Go to [render.com](https://render.com) → New → Web Service
-2. Connect the GitHub repo `whirledclassic/ghost-chat`
-3. Runtime: Node
-4. Build command: leave empty (or `echo ready`)
-5. Start command: `node server.js`
-6. Deploy
+# Quick temporary public URL (no account needed for quick tunnels)
+cloudflared tunnel --url http://localhost:3000
+```
 
-You get a public URL like `https://ghost-chat-xxxx.onrender.com`
+It prints a public `https://....trycloudflare.com` link. Share that link + the secret key.
 
-### Railway / Fly.io / others
-Same idea: point at this repo, start command `node server.js`, set `PORT` if required.
+For a permanent named tunnel you can set one up free with a Cloudflare account (still runs on *your* machine).
 
-## How it works
+Alternative free tunnels: `npx localtunnel --port 3000` or ngrok.
 
-- Key stays in the browser only
-- Room ID + AES key derived via HKDF from the secret
-- Server-Sent Events for live delivery
-- Replay protection + 2-minute message window
-- Auto black-out + wipe on tab hide / blur
-- Max 20 people per room, 100 rooms total (in-memory)
+### Why this is safer than hosted services
+
+- The Node process runs on **your** computer.
+- The tunnel only proxies traffic; the encryption keys and plaintext never leave the browsers.
+- Even if someone inspected the tunnel or the memory of the process, they only see ciphertext + random room IDs.
+
+## How the encryption works
+
+1. You generate or paste a 32-byte secret key (base64).
+2. Browser derives:
+   - Room ID (via HKDF)
+   - AES-256-GCM key (via HKDF)
+3. Every message is encrypted *before* it leaves the browser.
+4. Server just relays the `{iv, data}` blobs to the other people in the same room.
+5. Messages auto-delete from the screen after 30 seconds (hold to read).
+6. Leaving the tab instantly blacks out and wipes the chat.
+
+The server has **zero knowledge** of the content.
+
+## Local only (no public URL)
+
+Just open `http://localhost:3000` on devices on the same network (or use the same browser profiles).
 
 ## License
 
